@@ -1,0 +1,2 @@
+server.host: "0.0.0.0"
+elasticsearch.ssl.certificateAuthorities: /usr/share/kibana/config/certs/ca/ca.crt

@@ -1,0 +1,24 @@
+filebeat.inputs:
+  - type: log
+    paths:
+      - /var/log/app/user.log
+    fields:
+      log_type: "user"
+    fields_under_root: true
+
+  - type: log
+    paths:
+      - /var/log/app/error.log
+    fields:
+      log_type: "error"
+    fields_under_root: true
+
+processors:
+  - add_host_metadata: ~
+  - add_cloud_metadata: ~
+
+output.logstash:
+  hosts: ["logstash:5044"]
+  ssl:
+    certificate_authorities: [ "/usr/share/filebeat/config/certs/ca/ca.crt" ]
+

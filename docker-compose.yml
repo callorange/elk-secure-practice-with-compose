@@ -1,0 +1,91 @@
+version: "3.9"
+
+services:
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.7
+    container_name: elasticsearch
+    environment:
+      - node.name=es01
+      - cluster.name=es-cluster
+      - discovery.type=single-node
+      - http.host=0.0.0.0
+      - xpack.security.enabled=true
+      # ⚠️인증서 경로 주의 !!⚠️
+      # HTTP SSL 설정
+      - xpack.security.http.ssl.enabled=true
+      - xpack.security.http.ssl.key=/usr/share/elasticsearch/config/certs/es01/es01.key
+      - xpack.security.http.ssl.certificate=/usr/share/elasticsearch/config/certs/es01/es01.crt
+      - xpack.security.http.ssl.certificate_authorities=/usr/share/elasticsearch/config/certs/ca/ca.crt
+      # 클러스터 노드 간 SSL 설정
+      - xpack.security.transport.ssl.enabled=true
+      - xpack.security.transport.ssl.key=/usr/share/elasticsearch/config/certs/es01/es01.key
+      - xpack.security.transport.ssl.certificate=/usr/share/elasticsearch/config/certs/es01/es01.crt
+      - xpack.security.transport.ssl.certificate_authorities=/usr/share/elasticsearch/config/certs/ca/ca.crt
+      - ES_JAVA_OPTS=-Xms256m -Xmx256m
+      - ELASTIC_PASSWORD=change_me  # ELASTIC_PASSWORD은 실제 운영에서는 안전하게 관리
+    volumes:
+      - ./elasticsearch/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
+      - ./certs:/usr/share/elasticsearch/config/certs
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.19.7
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=https://elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=kibana_system
+      - ELASTICSEARCH_PASSWORD=change_me  # 나중에 변경한 비밀번호 사용
+      - SERVER_HOST=0.0.0.0
+    depends_on:
+      - elasticsearch
+    ports:
+      - "5601:5601"
+    volumes:
+      - ./kibana/kibana.yml:/usr/share/kibana/config/kibana.yml
+      - ./certs:/usr/share/kibana/config/certs
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.19.7
+    container_name: logstash
+    environment:
+      - http.host=0.0.0.0
+      # 모니터링 설정
+      - xpack.monitoring.enabled=true
+      - xpack.monitoring.elasticsearch.hosts=["https://elasticsearch:9200"]
+      - xpack.monitoring.elasticsearch.username=logstash_system
+      - xpack.monitoring.elasticsearch.password=change_me
+      # Logstash Output에서 사용 가능
+      - ELASTICSEARCH_USERNAME=logstash_writer
+      - ELASTICSEARCH_PASSWORD=change_me
+      # JAVA 메모리
+      - JAVA_OPTS=-Xms256m -Xmx256m
+    depends_on:
+      - elasticsearch
+    ports:
+      - "5044:5044"  # beats input
+      - "9600:9600"  # monitoring
+    volumes:
+      - ./logstash/logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ./logstash/pipeline:/usr/share/logstash/pipeline
+      - ./certs:/usr/share/logstash/config/certs
+
+  # filebeat:
+  #   image: docker.elastic.co/beats/filebeat:8.19.7
+  #   container_name: filebeat
+  #   user: root
+  #   volumes:
+  #     - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml
+  #     - /var/log:/var/log  # 예시; 실제 로그 경로를 마운트
+  #     - ./certs:/usr/share/filebeat/config/certs
+  #   depends_on:
+  #     - logstash
+
+volumes:
+  elasticsearch-data:
